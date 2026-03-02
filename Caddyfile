@@ -1,12 +1,7 @@
 {$DOMAIN:localhost} {
-    # Grafana on /grafana path (with and without trailing slash)
-    handle /grafana/* {
-        uri strip_prefix /grafana
+    # Grafana on /grafana path
+    handle_path /grafana* {
         reverse_proxy grafana:3000
-    }
-    
-    handle /grafana {
-        redir /grafana/ permanent
     }
     
     # Everything else goes to the backend (API + React SPA)
