@@ -3,23 +3,86 @@ Template app based on the book "Zero To Production in Rust" by Luca Palmieri wit
 
 In this context "template app" means that this repo is intended to be a conventient "starter package" for more specific apps using a Rust + Axum + React or similar stack.
 
-## Requirements
+## Deployment
+
+The app is fully Dockerized and can run on any VPS or machine with Docker and Docker Compose.
+
+### Quick Start
+
+1. Copy the example environment file and fill in your values:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Edit `.env` with your actual secrets and domain:
+   - `DOMAIN` -- your domain name (e.g., `myapp.example.com`)
+   - `APP_BASE_URL` -- full URL including scheme (e.g., `https://myapp.example.com`)
+   - `APP_HMAC_SECRET` -- a long random string for HMAC verification
+   - `APP_EMAIL_CLIENT__SENDER_EMAIL` — Postmark-approved sender email address
+   - `POSTGRES_APP_PASSWORD` -- a strong database password
+   - `POSTMARK_API_TOKEN` -- your Postmark API token for sending emails
+   - `GRAFANA_ADMIN_PASSWORD` -- Grafana admin password (required)
+
+3. Start everything:
+   ```bash
+   docker compose up -d
+   ```
+
+This brings up seven containers:
+- **caddy** -- reverse proxy with automatic HTTPS via Let's Encrypt
+- **zero2prod** -- the Rust API server, also serving the React SPA
+- **postgres** -- PostgreSQL 16 database (data persisted in a Docker volume)
+- **valkey** -- Valkey 8 for session storage (data persisted in a Docker volume)
+- **loki** -- Log aggregation and storage (data persisted in a Docker volume)
+- **promtail** -- Log collection agent that scrapes container logs
+- **grafana** -- Log visualization UI accessible at `/grafana` path via Caddy (data persisted in a Docker volume)
+
+Database migrations run automatically on startup.
+
+### DNS Setup
+
+Point your domain's A record to the VPS IP address. Caddy will automatically obtain and renew TLS certificates once DNS resolves correctly.
+
+### Grafana UI
+When deployed via Docker Compose, Grafana is automatically available through Caddy:
+
+- Access Grafana at `https://your-domain/grafana` (served via Caddy reverse proxy)
+- Grafana credentials: `admin` / value of `GRAFANA_ADMIN_PASSWORD` from `.env`
+- Navigate to **Explore** and use LogQL queries:
+  ```logql
+  # All API logs
+  {compose_service="zero2prod"}
+  
+  # Filter by log level
+  {compose_service="zero2prod"} | json | level="ERROR"
+  
+  # Search in log messages
+  {compose_service="zero2prod"} |= "database"
+  ```
+
+**Log Retention**: Logs are retained for 31 days by default (configurable in `loki-config.yaml`)
+
+**Learn more about LogQL**: [Loki Query Language Documentation](https://grafana.com/docs/loki/latest/logql/)
+
+## Development
+### Requirements
 - Docker
     - Postgres
     - Redis / Valkey
     - Loki + Promtail + Grafana (for log aggregation)
     - The indentation means that the app expects those servers to run in Docker containers. All you really need is Docker
 - Rust
-- Optional, but suggested for developers: Go and lefthook for the Git hooks
+- Optional, but suggested: Go and lefthook for the Git hooks
 
-## Development
 ### Initialization
 
 #### .env file
 Make a copy of .env.example and name it .env.
 
 Uncomment the line
-# DATABASE_URL=postgres://app:secret@localhost:5432/newsletter
+
+```# DATABASE_URL=postgres://app:secret@localhost:5432/newsletter```
+
 so that your app knows where your database lives.
 
 The other lines in the .env file are not particularly relevant in the local development context, but should exist.
@@ -100,10 +163,10 @@ e2e tests:
 
 The application uses structured JSON logging (via `tracing` and `tracing-bunyan-formatter`). Logs can be viewed in multiple ways:
 
-#### Development (Console)
+#### Console
 By default, logs are printed to the console when running `cargo run`.
 
-#### Development (Grafana UI)
+#### Grafana UI
 For a better log viewing experience during local development:
 
 1. Start the logging stack:
@@ -135,69 +198,6 @@ For a better log viewing experience during local development:
 
 5. Use **Live** mode (button in top right) for real-time log streaming
 
-
-
-## Deployment
-
-The app is fully Dockerized and can run on any VPS or machine with Docker and Docker Compose.
-
-### Quick Start
-
-1. Copy the example environment file and fill in your values:
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Edit `.env` with your actual secrets and domain:
-   - `DOMAIN` -- your domain name (e.g., `myapp.example.com`)
-   - `APP_BASE_URL` -- full URL including scheme (e.g., `https://myapp.example.com`)
-   - `APP_HMAC_SECRET` -- a long random string for HMAC verification
-   - `APP_EMAIL_CLIENT__SENDER_EMAIL` — Postmark-approved sender email address
-   - `POSTGRES_APP_PASSWORD` -- a strong database password
-   - `POSTMARK_API_TOKEN` -- your Postmark API token for sending emails
-   - `GRAFANA_ADMIN_PASSWORD` -- Grafana admin password (required)
-
-3. Start everything:
-   ```bash
-   docker compose up -d
-   ```
-
-This brings up seven containers:
-- **caddy** -- reverse proxy with automatic HTTPS via Let's Encrypt
-- **zero2prod** -- the Rust API server, also serving the React SPA
-- **postgres** -- PostgreSQL 16 database (data persisted in a Docker volume)
-- **valkey** -- Valkey 8 for session storage (data persisted in a Docker volume)
-- **loki** -- Log aggregation and storage (data persisted in a Docker volume)
-- **promtail** -- Log collection agent that scrapes container logs
-- **grafana** -- Log visualization UI accessible at `/grafana` path via Caddy (data persisted in a Docker volume)
-
-Database migrations run automatically on startup.
-
-### DNS Setup
-
-Point your domain's A record to the VPS IP address. Caddy will automatically obtain and renew TLS certificates once DNS resolves correctly.
-
-### Grafana UI
-When deployed via Docker Compose, Grafana is automatically available through Caddy:
-
-- Access Grafana at `https://your-domain/grafana` (served via Caddy reverse proxy)
-- Grafana credentials: `admin` / value of `GRAFANA_ADMIN_PASSWORD` from `.env`
-- Navigate to **Explore** and use LogQL queries:
-  ```logql
-  # All API logs
-  {compose_service="zero2prod"}
-  
-  # Filter by log level
-  {compose_service="zero2prod"} | json | level="ERROR"
-  
-  # Search in log messages
-  {compose_service="zero2prod"} |= "database"
-  ```
-
-**Log Retention**: Logs are retained for 31 days by default (configurable in `loki-config.yaml`)
-
-**Learn more about LogQL**: [Loki Query Language Documentation](https://grafana.com/docs/loki/latest/logql/)
-
 ## Improvements
 Some improvements over the solutions from the book
 
@@ -211,7 +211,7 @@ Some improvements over the solutions from the book
 - Added Grafana UI for logs with Loki and Promtail in the backend
 
 ## Caveats
-- Deployment was optimized for Docker Compose to enable cheap and simple pre-packaged deployment, but using this deployment route breaks the CD pipeline using Digital Ocean described in the book.
+- Deployment was optimized for Docker Compose to enable cheap and simple pre-packaged deployment, but using this deployment route breaks the nice automatic CD pipeline using Digital Ocean described in the book.
 
 ### Future Options
 - Refactor to Tailwind + shadcn/ui. Reason: MUI Update 6 -> 7 was a complete and utter failure.
