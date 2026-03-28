@@ -34,7 +34,7 @@
     "react-router-dom": "7.13.0",
     "react-simplemde-editor": "5.2.0",
     "remark-gfm": "4.0.1",
-    "swagger-ui-react": "5.31.1"
+    "swagger-ui-react": "5.32.1"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
